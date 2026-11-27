@@ -574,7 +574,12 @@ applybounds(Client *c, struct wlr_box *bbox)
 	c->geom.width = MAX(1 + 2 * (int)c->bw, c->geom.width);
 	c->geom.height = MAX(1 + 2 * (int)c->bw, c->geom.height);
 
-	if (!c->isfullscreen) {
+	/* Min/max size hints only for floating windows (or the floating
+	 * layout): a tiled window gets its slot, like dwm with resizehints = 0.
+	 * Otherwise Steam (minimum 1010x600) ran past the monitor's edge in
+	 * half a 1920 px screen. */
+	if (!c->isfullscreen && (c->isfloating || !c->mon
+			|| !c->mon->lt[c->mon->sellt]->arrange)) {
 		struct wlr_box min = {0}, max = {0};
 		client_get_size_hints(c, &max, &min);
 		c->geom.width = MAX(min.width + 2 * (int)c->bw, c->geom.width);
