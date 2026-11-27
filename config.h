@@ -10,7 +10,7 @@
 /* appearance */
 static const int sloppyfocus               = 1;  /* focus follows mouse */
 static const int bypass_surface_visibility = 0;  /* 1 means idle inhibitors will disable idle tracking even if it's surface isn't visible  */
-static const int smartgaps                 = 1;  /* 1 means no outer gap when there is only one window */
+static const int smartgaps                 = 0;  /* 1 means no outer gap when there is only one window */
 static const int monoclegaps               = 0;  /* 1 means outer gaps in monocle layout */
 static const unsigned int borderpx         = 2;  /* border pixel of windows */
 static const unsigned int gappih           = 8;  /* horiz inner gap between windows */
@@ -27,7 +27,7 @@ static const float urgentcolor[]           = COLOR(0xffb4abff);
 /* This conforms to the xdg-protocol. Set the alpha to zero to restore the old behavior */
 static const float fullscreen_bg[]         = {0.0f, 0.0f, 0.0f, 1.0f}; /* You can also use glsl colors */
 /* rounded corners and shadows (scenefx); 8 px corners like my picom setup */
-static const int corner_radius             = 8;  /* radius of the corners of window contents, 0 disables them */
+static const int corner_radius             = 0;  /* radius of the corners of window contents, 0 disables them (square, my pick) */
 static const int corner_radius_only_floating = 0; /* 1 means only floating windows have rounded corners */
 static const int shadow_sigma              = 15; /* blur sigma and size of window shadows, 0 disables them */
 static const float shadow_color[]          = COLOR(0x00000080);
