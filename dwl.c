@@ -273,7 +273,7 @@ typedef struct {
 	const char *title;
 	uint32_t tags;
 	int isfloating;
-	int monitor;
+	const char *monitor; /* output name (e.g. "DP-2"), or NULL: the focused one */
 } Rule;
 
 typedef struct {
@@ -603,7 +603,6 @@ applyrules(Client *c)
 	/* rule matching */
 	const char *appid, *title;
 	uint32_t newtags = 0;
-	int i;
 	const Rule *r;
 	Monitor *mon = selmon, *m;
 
@@ -615,9 +614,10 @@ applyrules(Client *c)
 				&& (!r->id || strstr(appid, r->id))) {
 			c->isfloating = r->isfloating;
 			newtags |= r->tags;
-			i = 0;
+			/* By output name: dwl's monitor list is in reverse order of
+			 * detection, so a number wouldn't reliably mean one monitor */
 			wl_list_for_each(m, &mons, link) {
-				if (r->monitor == i++)
+				if (r->monitor && !strcmp(m->wlr_output->name, r->monitor))
 					mon = m;
 			}
 		}

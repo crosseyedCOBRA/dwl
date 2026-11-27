@@ -40,10 +40,16 @@ static const char *const autostart[] = {
 	NULL /* terminate */
 };
 
+/* app_id and title match anywhere in the window's (for X apps under
+ * XWayland, app_id is the window class); monitor is an output name. Apps on
+ * their own monitor and tag, like Hyprland's workspace rules; they open
+ * there without switching the view. */
 static const Rule rules[] = {
 	/* app_id                        title       tags mask     isfloating   monitor */
-	{ "org.pulseaudio.pavucontrol",  NULL,       0,            1,           -1 },
-	/* at least one rule must exist */
+	{ "org.pulseaudio.pavucontrol",  NULL,       0,            1,           NULL },
+	{ "steam",                       NULL,       1 << 0,       0,           "DP-1" },
+	{ "vesktop",                     NULL,       1 << 0,       0,           "DP-2" },
+	{ "music.youtube.com",           NULL,       1 << 6,       0,           "DP-1" },
 };
 
 /* layout(s) */
@@ -166,7 +172,7 @@ static const Key keys[] = {
 	{ MODKEY,                    XKB_KEY_w,           spawn,            SHCMD("awesome-wallpaper-picker") }, /* pick a wallpaper (and colors) */
 	{ MODKEY,                    XKB_KEY_n,           spawn,            SHCMD("swaync-client -t -sw") }, /* notification panel */
 	{ MODKEY,                    XKB_KEY_c,           spawn,            SHCMD("cliphist list | rofi -dmenu -i -p Clipboard | cliphist decode | wl-copy") }, /* clipboard history */
-	{ MODKEY,                    XKB_KEY_l,           spawn,            SHCMD("hyprlock") },
+	{ MODKEY,                    XKB_KEY_l,           spawn,            SHCMD("dwl-lock") }, /* hyprlock; screens off after a minute */
 	{ 0,                         XKB_KEY_Print,       spawn,            SHCMD("screenshot-region") },
 	/* Media keys */
 	{ 0, XKB_KEY_XF86AudioRaiseVolume,  spawn, SHCMD("swayosd-client --output-volume +5 --max-volume 100") },
