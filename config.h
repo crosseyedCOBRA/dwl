@@ -37,6 +37,7 @@ static int log_level = WLR_ERROR;
 /* Autostart: each program is its argv, ended by NULL. */
 static const char *const autostart[] = {
 	"swayosd-server", NULL, /* volume popups, for swayosd-client below */
+	"dwl-session-guard", NULL, /* stops the session's services when dwl quits (nixos repo) */
 	NULL /* terminate */
 };
 
