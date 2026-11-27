@@ -2,6 +2,7 @@
  * See LICENSE file for copyright and license details.
  */
 #include <limits.h>
+#include <fnmatch.h>
 #include <getopt.h>
 #include <libinput.h>
 #include <limits.h>
@@ -274,6 +275,7 @@ typedef struct {
 	uint32_t tags;
 	int isfloating;
 	const char *monitor; /* output name (e.g. "DP-2"), or NULL: the focused one */
+	int isfullscreen;
 } Rule;
 
 typedef struct {
@@ -608,6 +610,7 @@ applyrules(Client *c)
 	/* rule matching */
 	const char *appid, *title;
 	uint32_t newtags = 0;
+	int fullscreen = 0;
 	const Rule *r;
 	Monitor *mon = selmon, *m;
 
@@ -615,9 +618,12 @@ applyrules(Client *c)
 	title = client_get_title(c);
 
 	for (r = rules; r < END(rules); r++) {
+		/* app_id: a glob (fnmatch), so "steam" is only Steam itself and
+		 * "steam_app_*" its games; the title still matches anywhere */
 		if ((!r->title || strstr(title, r->title))
-				&& (!r->id || strstr(appid, r->id))) {
+				&& (!r->id || !fnmatch(r->id, appid, 0))) {
 			c->isfloating = r->isfloating;
+			fullscreen |= r->isfullscreen;
 			newtags |= r->tags;
 			/* By output name: dwl's monitor list is in reverse order of
 			 * detection, so a number wouldn't reliably mean one monitor */
@@ -629,6 +635,8 @@ applyrules(Client *c)
 	}
 
 	c->isfloating |= client_is_float_type(c);
+	if (fullscreen)
+		c->isfullscreen = 1; /* setmon() applies it */
 	setmon(c, mon, newtags);
 }
 

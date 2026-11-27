@@ -41,16 +41,18 @@ static const char *const autostart[] = {
 	NULL /* terminate */
 };
 
-/* app_id and title match anywhere in the window's (for X apps under
- * XWayland, app_id is the window class); monitor is an output name. Apps on
- * their own monitor and tag, like Hyprland's workspace rules; they open
- * there without switching the view. */
+/* app_id is a glob (* and ?; for X apps under XWayland it's the window
+ * class), title matches anywhere in the window's, monitor is an output
+ * name. Apps on their own monitor and tag, like Hyprland's workspace
+ * rules; they open there without switching the view. Steam games open
+ * fullscreen on the main monitor, on whatever tag it shows. */
 static const Rule rules[] = {
-	/* app_id                        title       tags mask     isfloating   monitor */
-	{ "org.pulseaudio.pavucontrol",  NULL,       0,            1,           NULL },
-	{ "steam",                       NULL,       1 << 0,       0,           "DP-1" },
-	{ "vesktop",                     NULL,       1 << 0,       0,           "DP-2" },
-	{ "music.youtube.com",           NULL,       1 << 6,       0,           "DP-1" },
+	/* app_id                          title  tags mask  isfloating  monitor  isfullscreen */
+	{ "org.pulseaudio.pavucontrol",    NULL,  0,         1,          NULL,    0 },
+	{ "steam",                         NULL,  1 << 0,    0,          "DP-1",  0 },
+	{ "steam_app_*",                   NULL,  0,         0,          "DP-1",  1 },
+	{ "*vesktop*",                     NULL,  1 << 0,    0,          "DP-2",  0 },
+	{ "*music.youtube.com*",           NULL,  1 << 6,    0,          "DP-1",  0 },
 };
 
 /* layout(s) */
