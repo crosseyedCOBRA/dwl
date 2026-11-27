@@ -2893,6 +2893,14 @@ rendermon(struct wl_listener *listener, void *data)
 	 * generally at the output's refresh rate (e.g. 60Hz). */
 	Monitor *m = wl_container_of(listener, m, frame);
 	struct timespec now;
+	Client *c;
+
+	/* Round the corners of the buffers now (scenefx): resize() and
+	 * commitnotify() run before the scene has the client's new buffer, so
+	 * they can still see the old size; by now the scene is up to date. */
+	wl_list_for_each(c, &clients, link)
+		if (c->mon == m && VISIBLEON(c, m) && client_surface(c)->mapped)
+			wlr_scene_node_for_each_buffer(&c->scene_surface->node, roundbuffer, c);
 
 	if (!wlr_scene_output_needs_frame(m->scene_output)) {
 		return;
@@ -2996,10 +3004,14 @@ roundbuffer(struct wlr_scene_buffer *buffer, int sx, int sy, void *data)
 	int left = sx == (int)c->bw, top = sy == (int)c->bw;
 	int right = sx + buffer->dst_width == c->geom.width - (int)c->bw;
 	int bottom = sy + buffer->dst_height == c->geom.height - (int)c->bw;
-
-	wlr_scene_buffer_set_corner_radii(buffer, corner_radii_new(
+	struct fx_corner_radii radii = corner_radii_new(
 			top && left ? radius : 0, top && right ? radius : 0,
-			bottom && right ? radius : 0, bottom && left ? radius : 0));
+			bottom && right ? radius : 0, bottom && left ? radius : 0);
+
+	/* Only on a change: setting it damages the buffer, and rendermon()
+	 * calls this before every frame */
+	if (!fx_corner_radii_eq(buffer->corners, radii))
+		wlr_scene_buffer_set_corner_radii(buffer, radii);
 }
 
 void
