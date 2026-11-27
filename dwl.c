@@ -313,6 +313,7 @@ static KeyboardGroup *createkeyboardgroup(void);
 static void createlayersurface(struct wl_listener *listener, void *data);
 static void createlocksurface(struct wl_listener *listener, void *data);
 static void createmon(struct wl_listener *listener, void *data);
+static void setrulemode(struct wlr_output_state *state, struct wlr_output *wlr_output, const MonitorRule *r);
 static void createnotify(struct wl_listener *listener, void *data);
 static void createpointer(struct wlr_pointer *pointer);
 static void createpointerconstraint(struct wl_listener *listener, void *data);
@@ -1296,9 +1297,8 @@ createmon(struct wl_listener *listener, void *data)
 
 			wlr_output_state_set_adaptive_sync_enabled(&state, r->adaptive);
 
-			if(r->mode == -1)
-				wlr_output_state_set_custom_mode(&state, r->resx, r->resy,
-				(int) (r->rate > 0 ? r->rate * 1000 : 0));
+			if (r->mode == -1)
+				setrulemode(&state, wlr_output, r);
 			else if (!wl_list_empty(&wlr_output->modes)) {
 				for (int j = 0; j < r->mode; j++) {
 					mode = wl_container_of(mode->link.next, mode, link);
@@ -1357,6 +1357,32 @@ createmon(struct wl_listener *listener, void *data)
 		wlr_output_layout_add_auto(output_layout, wlr_output);
 	else
 		wlr_output_layout_add(output_layout, wlr_output, m->m.x, m->m.y);
+}
+
+/* monitorconfig's mode -1 ("resx x resy at rate"): use the monitor's own
+ * mode (from its EDID) with that size and the nearest refresh rate, within
+ * 1 Hz. Only if it has none, fall back to a custom mode, whose timings
+ * wlroots computes itself (some monitors show those badly). */
+void
+setrulemode(struct wlr_output_state *state, struct wlr_output *wlr_output, const MonitorRule *r)
+{
+	struct wlr_output_mode *mode, *best = NULL;
+	int want = (int)(r->rate * 1000), diff, bestdiff = 1001;
+
+	wl_list_for_each(mode, &wlr_output->modes, link) {
+		if (mode->width != r->resx || mode->height != r->resy)
+			continue;
+		diff = abs(mode->refresh - want);
+		if (diff < bestdiff) {
+			best = mode;
+			bestdiff = diff;
+		}
+	}
+	if (best)
+		wlr_output_state_set_mode(state, best);
+	else
+		wlr_output_state_set_custom_mode(state, r->resx, r->resy,
+				r->rate > 0 ? want : 0);
 }
 
 void
@@ -2990,8 +3016,6 @@ void
 set_adaptive_sync(Monitor *m, int enable)
 {
 	struct wlr_output_state state;
-	struct wlr_output_configuration_v1 *config;
-	struct wlr_output_configuration_head_v1 *config_head;
 
 	if (!m || !m->wlr_output || !m->wlr_output->enabled
 			|| !fullscreen_adaptive_sync_enabled)
@@ -3005,22 +3029,21 @@ set_adaptive_sync(Monitor *m, int enable)
 			== WLR_OUTPUT_ADAPTIVE_SYNC_DISABLED)
 		return;
 
-	config = wlr_output_configuration_v1_create();
-	config_head = wlr_output_configuration_head_v1_create(config, m->wlr_output);
-
 	/* Set and commit the adaptive sync state change */
 	wlr_output_state_init(&state);
 	wlr_output_state_set_adaptive_sync_enabled(&state, enable);
 	if (!wlr_output_commit_state(m->wlr_output, &state)) {
 		wlr_output_state_finish(&state);
-		wlr_output_configuration_v1_destroy(config);
 		return;
 	}
 	wlr_output_state_finish(&state);
 
-	/* Broadcast the adaptive sync state change to output_mgr */
-	config_head->state.adaptive_sync_enabled = enable;
-	wlr_output_manager_v1_set_configuration(output_mgr, config);
+	/* Tell output-management clients (wlr-randr, kanshi). The patch sent a
+	 * configuration with only this monitor in it, which replaced the whole
+	 * list: the other monitors vanished from wlr-randr and this one showed
+	 * at 0,0, a position that wlr-randr then applied. updatemons() sends
+	 * the full configuration. */
+	updatemons(NULL, NULL);
 }
 
 void

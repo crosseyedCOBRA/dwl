@@ -58,15 +58,18 @@ static const Layout layouts[] = {
 /* monitors: the same layout as Hyprland's. Main monitor DP-1 at 165 Hz,
  * DP-2 rotated (portrait) to its right, DP-3 right of that; the rotated one
  * is 1920 tall, so the others sit 439 px down to center them. HDMI-A-1
- * mirrors DP-1 (mirrorrules below); its entry here only sets its mode. */
+ * mirrors DP-1 (mirrorrules below); its entry here only sets its mode.
+ * mode -1 picks the monitor's own mode for resx x resy at rate (see
+ * setrulemode() in dwl.c). FreeSync (adaptive) is off on the desktop; the
+ * fullscreenadaptivesync patch turns it on for fullscreen windows. */
 /* (x=-1, y=-1) is reserved as an "autoconfigure" monitor position indicator
  * WARNING: negative values other than (-1, -1) cause problems with Xwayland clients due to
  * https://gitlab.freedesktop.org/xorg/xserver/-/issues/899 */
 static const MonitorRule monrules[] = {
 	/* name       mfact nmaster scale layout       rotate/reflect              x     y    resx  resy  rate      mode adaptive*/
-	{ "DP-1",     0.5f, 1,      1,    &layouts[3], WL_OUTPUT_TRANSFORM_NORMAL, 0,    439, 1920, 1080, 165.0f,   -1,  1 },
-	{ "DP-2",     0.5f, 1,      1,    &layouts[0], WL_OUTPUT_TRANSFORM_270,    1920, 0,   1920, 1080, 144.0f,   -1,  1 },
-	{ "DP-3",     0.5f, 1,      1,    &layouts[3], WL_OUTPUT_TRANSFORM_NORMAL, 3000, 439, 1920, 1080, 144.0f,   -1,  1 },
+	{ "DP-1",     0.5f, 1,      1,    &layouts[3], WL_OUTPUT_TRANSFORM_NORMAL, 0,    439, 1920, 1080, 165.0f,   -1,  0 },
+	{ "DP-2",     0.5f, 1,      1,    &layouts[0], WL_OUTPUT_TRANSFORM_270,    1920, 0,   1920, 1080, 144.0f,   -1,  0 },
+	{ "DP-3",     0.5f, 1,      1,    &layouts[3], WL_OUTPUT_TRANSFORM_NORMAL, 3000, 439, 1920, 1080, 144.0f,   -1,  0 },
 	{ "HDMI-A-1", 0.5f, 1,      1,    &layouts[3], WL_OUTPUT_TRANSFORM_NORMAL, 0,    439, 1920, 1080, 60.0f,    -1,  0 },
 	/* default monitor rule: can be changed but cannot be eliminated; at least one monitor rule must exist */
 	{ NULL,       0.5f, 1,      1,    &layouts[3], WL_OUTPUT_TRANSFORM_NORMAL, -1,   -1,  0,    0,    0.0f,     0,   1 },

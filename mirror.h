@@ -175,8 +175,7 @@ createmirror(struct wlr_output *wlr_output)
 		wlr_output_state_set_transform(&state, r->rr);
 		wlr_output_state_set_adaptive_sync_enabled(&state, r->adaptive);
 		if (r->mode == -1) {
-			wlr_output_state_set_custom_mode(&state, r->resx, r->resy,
-					(int)(r->rate > 0 ? r->rate * 1000 : 0));
+			setrulemode(&state, wlr_output, r);
 		} else if (!wl_list_empty(&wlr_output->modes)) {
 			mode = wl_container_of(wlr_output->modes.next, mode, link);
 			for (int j = 0; j < r->mode; j++)
