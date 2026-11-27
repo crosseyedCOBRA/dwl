@@ -58,7 +58,7 @@ static const Layout layouts[] = {
 /* monitors: the same layout as Hyprland's. Main monitor DP-1 at 165 Hz,
  * DP-2 rotated (portrait) to its right, DP-3 right of that; the rotated one
  * is 1920 tall, so the others sit 439 px down to center them. HDMI-A-1
- * goes to the stream: it will mirror DP-1 (same position, for now). */
+ * mirrors DP-1 (mirrorrules below); its entry here only sets its mode. */
 /* (x=-1, y=-1) is reserved as an "autoconfigure" monitor position indicator
  * WARNING: negative values other than (-1, -1) cause problems with Xwayland clients due to
  * https://gitlab.freedesktop.org/xorg/xserver/-/issues/899 */
@@ -70,6 +70,14 @@ static const MonitorRule monrules[] = {
 	{ "HDMI-A-1", 0.5f, 1,      1,    &layouts[3], WL_OUTPUT_TRANSFORM_NORMAL, 0,    439, 1920, 1080, 60.0f,    -1,  0 },
 	/* default monitor rule: can be changed but cannot be eliminated; at least one monitor rule must exist */
 	{ NULL,       0.5f, 1,      1,    &layouts[3], WL_OUTPUT_TRANSFORM_NORMAL, -1,   -1,  0,    0,    0.0f,     0,   1 },
+};
+
+/* mirrors: the output on the left shows exactly what the one on the right
+ * shows, natively at its own mode (from monrules above). It isn't a monitor
+ * of its own; see mirror.h. HDMI-A-1 goes to the stream. */
+static const MirrorRule mirrorrules[] = {
+	/* output      source */
+	{ "HDMI-A-1",  "DP-1" },
 };
 
 /* keyboard */

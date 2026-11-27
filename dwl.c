@@ -259,6 +259,11 @@ typedef struct {
 } MonitorRule;
 
 typedef struct {
+	const char *output; /* output that mirrors... */
+	const char *source; /* ...this one (see mirror.h) */
+} MirrorRule;
+
+typedef struct {
 	struct wlr_pointer_constraint_v1 *constraint;
 	struct wl_listener destroy;
 } PointerConstraint;
@@ -555,6 +560,7 @@ struct Pertag {
 };
 
 #include "simple_scratchpad.h"
+#include "mirror.h"
 
 /* function implementations */
 void
@@ -1256,6 +1262,8 @@ createmon(struct wl_listener *listener, void *data)
 	Monitor *m;
 
 	if (!wlr_output_init_render(wlr_output, alloc, drw))
+		return;
+	if (createmirror(wlr_output))
 		return;
 
 	m = wlr_output->data = ecalloc(1, sizeof(*m));
@@ -2599,6 +2607,7 @@ motionnotify(uint32_t time, struct wlr_input_device *device, double dx, double d
 		}
 
 		wlr_cursor_move(cursor, device, dx, dy);
+		movemirrorcursors();
 		wlr_idle_notifier_v1_notify_activity(idle_notifier, seat);
 
 		/* Update selmon (even while dragging a window) */
@@ -3290,6 +3299,7 @@ setup(void)
 	/* Configure a listener to be notified when new outputs are available on the
 	 * backend. */
 	wl_list_init(&mons);
+	wl_list_init(&mirrors);
 	wl_signal_add(&backend->events.new_output, &new_output);
 
 	/* Set up our client lists, the xdg-shell and the layer-shell. The xdg-shell is a
@@ -3832,6 +3842,8 @@ updatemons(struct wl_listener *listener, void *data)
 	 * wl_pointer.motion event for the clients, it's only the image what it's
 	 * at the wrong position after all. */
 	wlr_cursor_move(cursor, NULL, 0, 0);
+
+	placemirrors();
 
 	wlr_output_manager_v1_set_configuration(output_mgr, config);
 }
