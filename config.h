@@ -163,6 +163,7 @@ static const Key keys[] = {
 	{ MODKEY,                    XKB_KEY_r,           spawn,            SHCMD("rofi -show run") },
 	{ MODKEY,                    XKB_KEY_e,           spawn,            SHCMD("thunar") },
 	{ MODKEY,                    XKB_KEY_m,           spawn,            SHCMD("power-menu") },
+	{ MODKEY,                    XKB_KEY_w,           spawn,            SHCMD("awesome-wallpaper-picker") }, /* pick a wallpaper (and colors) */
 	{ MODKEY,                    XKB_KEY_n,           spawn,            SHCMD("swaync-client -t -sw") }, /* notification panel */
 	{ MODKEY,                    XKB_KEY_c,           spawn,            SHCMD("cliphist list | rofi -dmenu -i -p Clipboard | cliphist decode | wl-copy") }, /* clipboard history */
 	{ MODKEY,                    XKB_KEY_l,           spawn,            SHCMD("hyprlock") },
