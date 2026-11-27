@@ -11,13 +11,6 @@ DATADIR = $(PREFIX)/share
 WLR_INCS = `$(PKG_CONFIG) --cflags wlroots-0.20`
 WLR_LIBS = `$(PKG_CONFIG) --libs wlroots-0.20`
 
-# scenefx (rounded corners and shadows): its headers come with -isystem to
-# hide their -Wpedantic warnings, and it's linked before wlroots so that
-# its wlr_scene functions override wlroots' own (from the dwl-patches
-# scenefx patch, ported to v0.9).
-FX_INCS = -isystem `$(PKG_CONFIG) --variable=includedir scenefx-0.5`/scenefx-0.5
-FX_LIBS = `$(PKG_CONFIG) --libs scenefx-0.5`
-
 # Allow using an alternative wlroots installation
 # This has to have all the includes required by wlroots, e.g:
 # Assuming wlroots git repo is "${PWD}/wlroots" and you only ran "meson setup build && ninja -C build"
