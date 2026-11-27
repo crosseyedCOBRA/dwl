@@ -7,6 +7,9 @@
 #include <limits.h>
 #include <linux/input-event-codes.h>
 #include <math.h>
+#include <scenefx/render/fx_renderer/fx_renderer.h>
+#include <scenefx/types/fx/clipped_region.h>
+#include <scenefx/types/wlr_scene.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -52,7 +55,6 @@
 #include <wlr/types/wlr_primary_selection.h>
 #include <wlr/types/wlr_primary_selection_v1.h>
 #include <wlr/types/wlr_relative_pointer_v1.h>
-#include <wlr/types/wlr_scene.h>
 #include <wlr/types/wlr_screencopy_v1.h>
 #include <wlr/types/wlr_seat.h>
 #include <wlr/types/wlr_server_decoration.h>
@@ -123,7 +125,8 @@ typedef struct {
 
 	Monitor *mon;
 	struct wlr_scene_tree *scene;
-	struct wlr_scene_rect *border[4]; /* top, bottom, left, right */
+	struct wlr_scene_rect *border; /* one rectangle with a hole for the content (scenefx) */
+	struct wlr_scene_shadow *shadow;
 	struct wlr_scene_tree *scene_surface;
 	struct wl_list link;
 	struct wl_list flink;
@@ -393,6 +396,8 @@ static void requestdecorationmode(struct wl_listener *listener, void *data);
 static void requeststartdrag(struct wl_listener *listener, void *data);
 static void requestmonstate(struct wl_listener *listener, void *data);
 static void resize(Client *c, struct wlr_box geo, int interact);
+static int cornerradius(Client *c);
+static void roundbuffer(struct wlr_scene_buffer *buffer, int sx, int sy, void *data);
 static void run(char *startup_cmd);
 static void set_adaptive_sync(Monitor *m, int enabled);
 static void setcursor(struct wl_listener *listener, void *data);
@@ -1102,6 +1107,10 @@ commitnotify(struct wl_listener *listener, void *data)
 	}
 
 	resize(c, c->geom, (c->isfloating && !c->isfullscreen));
+	/* Subsurfaces may have been added or resized: round the ones at the
+	 * window's corners (scenefx) */
+	if (client_surface(c)->mapped)
+		wlr_scene_node_for_each_buffer(&c->scene_surface->node, roundbuffer, c);
 }
 
 void
@@ -2099,7 +2108,7 @@ gpureset(struct wl_listener *listener, void *data)
 	struct wlr_renderer *old_drw = drw;
 	struct wlr_allocator *old_alloc = alloc;
 	struct Monitor *m;
-	if (!(drw = wlr_renderer_autocreate(backend)))
+	if (!(drw = fx_renderer_create(backend)))
 		die("couldn't recreate renderer");
 
 	if (!(alloc = wlr_allocator_autocreate(backend, drw)))
@@ -2406,7 +2415,6 @@ mapnotify(struct wl_listener *listener, void *data)
 	Client *p = NULL;
 	Client *w, *c = wl_container_of(listener, c, map);
 	Monitor *m;
-	int i;
 
 	struct wlr_ext_foreign_toplevel_handle_v1_state foreign_toplevel_state = {
 		.app_id = client_get_appid(c),
@@ -2436,11 +2444,12 @@ mapnotify(struct wl_listener *listener, void *data)
 		goto unset_fullscreen;
 	}
 
-	for (i = 0; i < 4; i++) {
-		c->border[i] = wlr_scene_rect_create(c->scene, 0, 0,
-				c->isurgent ? urgentcolor : bordercolor);
-		c->border[i]->node.data = c;
-	}
+	c->border = wlr_scene_rect_create(c->scene, 0, 0,
+			c->isurgent ? urgentcolor : bordercolor);
+	c->border->node.data = c;
+	c->shadow = wlr_scene_shadow_create(c->scene, 0, 0, 0, shadow_sigma, shadow_color);
+	wlr_scene_node_set_position(&c->shadow->node, -shadow_sigma, -shadow_sigma);
+	wlr_scene_node_lower_to_bottom(&c->shadow->node);
 
 	/* Initialize client geometry with room for border */
 	c->geom.width += 2 * c->bw;
@@ -2928,6 +2937,7 @@ resize(Client *c, struct wlr_box geo, int interact)
 {
 	struct wlr_box *bbox;
 	struct wlr_box clip;
+	int radius, outer;
 
 	if (!c->mon || !client_surface(c)->mapped)
 		return;
@@ -2938,20 +2948,58 @@ resize(Client *c, struct wlr_box geo, int interact)
 	c->geom = geo;
 	applybounds(c, bbox);
 
-	/* Update scene-graph, including borders */
+	/* Update scene-graph, including borders. The border is one rectangle
+	 * with a hole for the content (scenefx), so its rounded corners stay
+	 * concentric with the window's. */
+	radius = cornerradius(c);
+	outer = radius ? radius + (int)c->bw : 0;
 	wlr_scene_node_set_position(&c->scene->node, c->geom.x, c->geom.y);
 	wlr_scene_node_set_position(&c->scene_surface->node, c->bw, c->bw);
-	wlr_scene_rect_set_size(c->border[0], c->geom.width, c->bw);
-	wlr_scene_rect_set_size(c->border[1], c->geom.width, c->bw);
-	wlr_scene_rect_set_size(c->border[2], c->bw, c->geom.height - 2 * c->bw);
-	wlr_scene_rect_set_size(c->border[3], c->bw, c->geom.height - 2 * c->bw);
-	wlr_scene_node_set_position(&c->border[1]->node, 0, c->geom.height - c->bw);
-	wlr_scene_node_set_position(&c->border[2]->node, 0, c->bw);
-	wlr_scene_node_set_position(&c->border[3]->node, c->geom.width - c->bw, c->bw);
+	wlr_scene_rect_set_size(c->border, c->geom.width, c->geom.height);
+	wlr_scene_rect_set_corner_radius(c->border, outer);
+	wlr_scene_rect_set_clipped_region(c->border, (struct clipped_region){
+			.area = { c->bw, c->bw, c->geom.width - 2 * c->bw, c->geom.height - 2 * c->bw },
+			.corners = corner_radii_all(radius) });
+
+	/* The shadow, around the window but not under it (so translucent
+	 * windows don't show it through) */
+	wlr_scene_node_set_enabled(&c->shadow->node, shadow_sigma && !c->isfullscreen);
+	wlr_scene_shadow_set_size(c->shadow, c->geom.width + 2 * shadow_sigma,
+			c->geom.height + 2 * shadow_sigma);
+	wlr_scene_shadow_set_corner_radius(c->shadow, outer);
+	wlr_scene_shadow_set_clipped_region(c->shadow, (struct clipped_region){
+			.area = { shadow_sigma, shadow_sigma, c->geom.width, c->geom.height },
+			.corners = corner_radii_all(outer) });
 
 	client_set_size(c, c->geom.width - 2 * c->bw, c->geom.height - 2 * c->bw);
 	client_get_clip(c, &clip);
 	wlr_scene_subsurface_tree_set_clip(&c->scene_surface->node, &clip);
+	wlr_scene_node_for_each_buffer(&c->scene_surface->node, roundbuffer, c);
+}
+
+int
+cornerradius(Client *c)
+{
+	if (c->isfullscreen || (corner_radius_only_floating && !c->isfloating
+			&& c->mon && c->mon->lt[c->mon->sellt]->arrange))
+		return 0;
+	return corner_radius;
+}
+
+void
+roundbuffer(struct wlr_scene_buffer *buffer, int sx, int sy, void *data)
+{
+	/* Round the corners of buffers which are at the corners of the window,
+	 * including subsurfaces covering it */
+	Client *c = data;
+	int radius = cornerradius(c);
+	int left = sx == (int)c->bw, top = sy == (int)c->bw;
+	int right = sx + buffer->dst_width == c->geom.width - (int)c->bw;
+	int bottom = sy + buffer->dst_height == c->geom.height - (int)c->bw;
+
+	wlr_scene_buffer_set_corner_radii(buffer, corner_radii_new(
+			top && left ? radius : 0, top && right ? radius : 0,
+			bottom && right ? radius : 0, bottom && left ? radius : 0));
 }
 
 void
@@ -3257,7 +3305,9 @@ setup(void)
 	 * can also specify a renderer using the WLR_RENDERER env var.
 	 * The renderer is responsible for defining the various pixel formats it
 	 * supports for shared memory, this configures that for clients. */
-	if (!(drw = wlr_renderer_autocreate(backend)))
+	/* scenefx's GLES2 renderer: its effects (rounded corners, shadows)
+	 * need it, instead of the renderer wlroots would pick. */
+	if (!(drw = fx_renderer_create(backend)))
 		die("couldn't create renderer");
 	wl_signal_add(&drw->events.lost, &gpu_reset);
 
