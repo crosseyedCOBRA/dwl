@@ -70,3 +70,55 @@ rows(Monitor *m)
 		i++;
 	}
 }
+
+/* Super+drag like Hyprland: a tiled window follows the mouse while it's
+ * dragged (floating, so it stays on top), and when it's let go over
+ * another tiled window it takes that window's place in the tiling order:
+ * before it over its first half (left half of a wide window, top half of
+ * a tall one), after it over the second. Let go anywhere else, it goes
+ * back into the tiling where it was, or on the monitor it was dropped on.
+ * Floating windows just move, as before (moveresize). */
+static int dragtiled; /* the window being moved was tiled */
+
+void
+movetile(const Arg *arg)
+{
+	Client *c = NULL;
+
+	xytonode(cursor->x, cursor->y, NULL, &c, NULL, NULL, NULL);
+	dragtiled = c && !c->isfloating && !c->isfullscreen
+		&& c->mon && c->mon->lt[c->mon->sellt]->arrange;
+	moveresize(arg);
+	if (cursor_mode != CurMove)
+		dragtiled = 0;
+}
+
+/* Called from buttonpress() when the drag ends, after the window has been
+ * moved to the monitor under the cursor. */
+static void
+droptiled(Client *c)
+{
+	Client *t = NULL, *it;
+	int before;
+
+	if (!dragtiled || !c)
+		return;
+	dragtiled = 0;
+
+	wl_list_for_each(it, &clients, link) {
+		if (it == c || !VISIBLEON(it, c->mon) || it->isfloating || it->isfullscreen)
+			continue;
+		if (wlr_box_contains_point(&it->geom, cursor->x, cursor->y)) {
+			t = it;
+			break;
+		}
+	}
+	if (t) {
+		before = t->geom.width >= t->geom.height
+			? cursor->x < t->geom.x + t->geom.width / 2
+			: cursor->y < t->geom.y + t->geom.height / 2;
+		wl_list_remove(&c->link);
+		wl_list_insert(before ? t->link.prev : &t->link, &c->link);
+	}
+	setfloating(c, 0); /* back into the tiling, which arranges */
+}

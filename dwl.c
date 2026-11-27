@@ -346,6 +346,7 @@ static void dwl_ipc_output_set_tags(struct wl_client *client, struct wl_resource
 static void dwl_ipc_output_release(struct wl_client *client, struct wl_resource *resource);
 static void dwindle(Monitor *m);
 static void rows(Monitor *m); /* mine.h */
+static void movetile(const Arg *arg); /* mine.h */
 static void focusclient(Client *c, int lift);
 static void focusmon(const Arg *arg);
 static void focusstack(const Arg *arg);
@@ -833,6 +834,7 @@ buttonpress(struct wl_listener *listener, void *data)
 			/* Drop the window off on its new monitor */
 			selmon = xytomon(cursor->x, cursor->y);
 			setmon(grabc, selmon, 0);
+			droptiled(grabc); /* mine.h: into the tiling, if it was tiled */
 			grabc = NULL;
 			return;
 		}
