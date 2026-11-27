@@ -53,6 +53,7 @@ static const Layout layouts[] = {
 	{ "floating",  NULL },    /* no layout function means floating behavior */
 	{ "max",       monocle },
 	{ "dwindle",   dwindle },
+	{ "rows",      rows },    /* mine.h: two rows, for the portrait monitor */
 };
 
 /* monitors: the same layout as Hyprland's. Main monitor DP-1 at 165 Hz,
@@ -68,7 +69,7 @@ static const Layout layouts[] = {
 static const MonitorRule monrules[] = {
 	/* name       mfact nmaster scale layout       rotate/reflect              x     y    resx  resy  rate      mode adaptive*/
 	{ "DP-1",     0.5f, 1,      1,    &layouts[3], WL_OUTPUT_TRANSFORM_NORMAL, 0,    439, 1920, 1080, 165.0f,   -1,  0 },
-	{ "DP-2",     0.5f, 1,      1,    &layouts[0], WL_OUTPUT_TRANSFORM_270,    1920, 0,   1920, 1080, 144.0f,   -1,  0 },
+	{ "DP-2",     0.5f, 1,      1,    &layouts[4], WL_OUTPUT_TRANSFORM_270,    1920, 0,   1920, 1080, 144.0f,   -1,  0 },
 	{ "DP-3",     0.5f, 1,      1,    &layouts[3], WL_OUTPUT_TRANSFORM_NORMAL, 3000, 439, 1920, 1080, 144.0f,   -1,  0 },
 	{ "HDMI-A-1", 0.5f, 1,      1,    &layouts[3], WL_OUTPUT_TRANSFORM_NORMAL, 0,    439, 1920, 1080, 60.0f,    -1,  0 },
 	/* default monitor rule: can be changed but cannot be eliminated; at least one monitor rule must exist */
@@ -208,6 +209,7 @@ static const Key keys[] = {
 	{ MODKEY|WLR_MODIFIER_ALT,   XKB_KEY_t,           setlayout,        {.v = &layouts[0]} },
 	{ MODKEY|WLR_MODIFIER_ALT,   XKB_KEY_f,           setlayout,        {.v = &layouts[1]} },
 	{ MODKEY|WLR_MODIFIER_ALT,   XKB_KEY_d,           setlayout,        {.v = &layouts[3]} },
+	{ MODKEY|WLR_MODIFIER_ALT,   XKB_KEY_r,           setlayout,        {.v = &layouts[4]} },
 	{ MODKEY|WLR_MODIFIER_ALT,   XKB_KEY_l,           setmfact,         {.f = +0.05f} },
 	{ MODKEY|WLR_MODIFIER_ALT,   XKB_KEY_h,           setmfact,         {.f = -0.05f} },
 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_h,           incnmaster,       {.i = +1} },

@@ -345,6 +345,7 @@ static void dwl_ipc_output_set_layout(struct wl_client *client, struct wl_resour
 static void dwl_ipc_output_set_tags(struct wl_client *client, struct wl_resource *resource, uint32_t tagmask, uint32_t toggle_tagset);
 static void dwl_ipc_output_release(struct wl_client *client, struct wl_resource *resource);
 static void dwindle(Monitor *m);
+static void rows(Monitor *m); /* mine.h */
 static void focusclient(Client *c, int lift);
 static void focusmon(const Arg *arg);
 static void focusstack(const Arg *arg);
@@ -562,6 +563,7 @@ struct Pertag {
 
 #include "simple_scratchpad.h"
 #include "mirror.h"
+#include "mine.h"
 
 /* function implementations */
 void
@@ -3567,6 +3569,7 @@ dwindle(Monitor *m)
 	unsigned int i, n = 0;
 	int nx, ny, nw, nh;
 	int horizontal;
+	int ov, oh, iv, ih;
 	Client *c;
 
 	/* count clients */
@@ -3577,10 +3580,12 @@ dwindle(Monitor *m)
 	if (n == 0)
 		return;
 
-	nx = m->w.x;
-	ny = m->w.y;
-	nw = m->w.width;
-	nh = m->w.height;
+	/* Gaps like the other layouts (the patch had none): see mine.h */
+	layoutgaps(m, n, &ov, &oh, &iv, &ih);
+	nx = m->w.x + ov;
+	ny = m->w.y + oh;
+	nw = m->w.width - 2 * ov;
+	nh = m->w.height - 2 * oh;
 
 	horizontal = 1; // toggle split direction
 	i = 0;
@@ -3593,19 +3598,19 @@ dwindle(Monitor *m)
 			/* last window gets remaining space */
 			resize(c, (struct wlr_box){nx, ny, nw, nh}, 0);
 		} else if (horizontal) {
-			int w = nw / 2;
+			int w = (nw - iv) / 2;
 
 			resize(c, (struct wlr_box){nx, ny, w, nh}, 0);
 
-			nx += w;
-			nw -= w;
+			nx += w + iv;
+			nw -= w + iv;
 		} else {
-			int h = nh / 2;
+			int h = (nh - ih) / 2;
 
 			resize(c, (struct wlr_box){nx, ny, nw, h}, 0);
 
-			ny += h;
-			nh -= h;
+			ny += h + ih;
+			nh -= h + ih;
 		}
 
 		horizontal = !horizontal;
