@@ -3250,6 +3250,9 @@ setup(void)
 	 * clients from the Unix socket, managing Wayland globals, and so on. */
 	dpy = wl_display_create();
 	event_loop = wl_display_get_event_loop(dpy);
+	/* Border colors from the wallpaper, and SIGUSR1 reloads them (mine.h) */
+	loadcolors();
+	wl_event_loop_add_signal(event_loop, SIGUSR1, reloadcolors, NULL);
 
 	/* The backend is a wlroots feature which abstracts the underlying input and
 	 * output hardware. The autocreate option will choose the most suitable

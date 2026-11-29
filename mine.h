@@ -122,3 +122,52 @@ droptiled(Client *c)
 	}
 	setfloating(c, 0); /* back into the tiling, which arranges */
 }
+
+/* Border colors from the wallpaper. awesome-colors (nixos repo) renders
+ * ~/.cache/awesome/dwl-colors with matugen, one "<name> <rrggbbaa>" per
+ * line (border, focus, urgent), and sends dwl SIGUSR1; dwl also reads it
+ * at startup. config.h's colors are the fallback. */
+static void
+loadcolors(void)
+{
+	char path[PATH_MAX], name[16];
+	const char *home = getenv("HOME");
+	unsigned int hex;
+	float *dst;
+	FILE *f;
+
+	if (!home)
+		return;
+	snprintf(path, sizeof(path), "%s/.cache/awesome/dwl-colors", home);
+	if (!(f = fopen(path, "r")))
+		return;
+	while (fscanf(f, "%15s %x", name, &hex) == 2) {
+		dst = !strcmp(name, "border") ? bordercolor
+			: !strcmp(name, "focus") ? focuscolor
+			: !strcmp(name, "urgent") ? urgentcolor : NULL;
+		if (!dst)
+			continue;
+		dst[0] = (float)((hex >> 24) & 0xff) / 255.0f;
+		dst[1] = (float)((hex >> 16) & 0xff) / 255.0f;
+		dst[2] = (float)((hex >> 8) & 0xff) / 255.0f;
+		dst[3] = (float)(hex & 0xff) / 255.0f;
+	}
+	fclose(f);
+}
+
+/* SIGUSR1 (from dwl's event loop, so not in a signal handler): reload the
+ * colors and repaint every window's border. */
+static int
+reloadcolors(int signo, void *data)
+{
+	Client *c, *sel = focustop(selmon);
+
+	loadcolors();
+	wl_list_for_each(c, &clients, link) {
+		if (!c->border[0]) /* not mapped yet, or unmanaged: no border */
+			continue;
+		client_set_border_color(c, c->isurgent ? urgentcolor
+				: c == sel ? focuscolor : bordercolor);
+	}
+	return 0;
+}

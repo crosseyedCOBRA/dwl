@@ -21,9 +21,11 @@ static const char *cursor_theme            = "Bibata-Modern-Ice";
 static const char cursor_size[]            = "24"; /* Make sure it's a valid integer, otherwise things will break */
 static const unsigned int snap             = 32; /* snap pixel */
 static const float rootcolor[]             = COLOR(0x131318ff);
-static const float bordercolor[]           = COLOR(0x46464fff);
-static const float focuscolor[]            = COLOR(0xbfc2ffff);
-static const float urgentcolor[]           = COLOR(0xffb4abff);
+/* Border colors: these are the fallback; dwl takes the wallpaper's from
+ * ~/.cache/awesome/dwl-colors (loadcolors() in mine.h). Not const for that. */
+static float bordercolor[]                 = COLOR(0x46464fff);
+static float focuscolor[]                  = COLOR(0xbfc2ffff);
+static float urgentcolor[]                 = COLOR(0xffb4abff);
 /* This conforms to the xdg-protocol. Set the alpha to zero to restore the old behavior */
 static const float fullscreen_bg[]         = {0.0f, 0.0f, 0.0f, 1.0f}; /* You can also use glsl colors */
 
