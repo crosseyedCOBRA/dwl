@@ -26,9 +26,19 @@ typedef struct {
 	struct wl_listener frame;
 	struct wl_listener destroy;
 	struct wl_listener request_state;
+	struct wlr_output *scanoutlocked; /* the source we hold the lock on, see below */
 } Mirror;
 
 static struct wl_list mirrors; /* Mirror.link */
+
+/* While an output is mirrored, its direct scanout is locked off (wlroots'
+ * wlr_output_lock_attach_render, documented for screen capture). With
+ * direct scanout a fullscreen game's buffers go straight to the source's
+ * display, and the mirror, rendering the same buffers at its own pace,
+ * showed broken pixels along the bottom of the stream once a game ran.
+ * Rendered normally, the source composites each frame first, which costs
+ * a GPU copy. Super+F6 toggles this (togglemirrorscanout) to compare. */
+static int mirrorscanoutlock = 1;
 
 static Monitor *
 mirrorsource(Mirror *mi)
@@ -63,12 +73,36 @@ mirrorrequeststate(struct wl_listener *listener, void *data)
 	wlr_output_commit_state(mi->output, event->state);
 }
 
+/* Move this mirror's scanout lock to `out` (NULL: none). A source that
+ * was destroyed takes its lock with it, so the old one is only unlocked if
+ * it's still one of dwl's monitors (disabled ones stay in mons). */
+static void
+mirrorlockscanout(Mirror *mi, struct wlr_output *out)
+{
+	Monitor *m;
+
+	if (mi->scanoutlocked == out)
+		return;
+	if (mi->scanoutlocked) {
+		wl_list_for_each(m, &mons, link) {
+			if (m->wlr_output == mi->scanoutlocked) {
+				wlr_output_lock_attach_render(m->wlr_output, false);
+				break;
+			}
+		}
+	}
+	if (out)
+		wlr_output_lock_attach_render(out, true);
+	mi->scanoutlocked = out;
+}
+
 static void
 mirrordestroy(struct wl_listener *listener, void *data)
 {
 	/* wlroots destroys the scene output and the output cursor with the
 	 * output itself. */
 	Mirror *mi = wl_container_of(listener, mi, destroy);
+	mirrorlockscanout(mi, NULL);
 	wl_list_remove(&mi->frame.link);
 	wl_list_remove(&mi->destroy.link);
 	wl_list_remove(&mi->request_state.link);
@@ -106,7 +140,9 @@ placemirrors(void)
 	Monitor *src;
 
 	wl_list_for_each(mi, &mirrors, link) {
-		if (!(src = mirrorsource(mi))) {
+		src = mirrorsource(mi);
+		mirrorlockscanout(mi, src && mirrorscanoutlock ? src->wlr_output : NULL);
+		if (!src) {
 			/* Source gone or off: show an empty spot of the scene */
 			wlr_scene_output_set_position(mi->scene_output, -1000000, -1000000);
 			continue;
@@ -114,6 +150,15 @@ placemirrors(void)
 		mirrorfixorder(mi, src);
 		wlr_scene_output_set_position(mi->scene_output, src->m.x, src->m.y);
 	}
+}
+
+/* Super+F6: direct scanout on mirrored outputs back on/off (see the lock
+ * above), for comparing on stream. */
+static void
+togglemirrorscanout(const Arg *arg)
+{
+	mirrorscanoutlock = !mirrorscanoutlock;
+	placemirrors();
 }
 
 /* Called from motionnotify(): the mirror's cursor follows the real one

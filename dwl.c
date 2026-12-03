@@ -349,6 +349,7 @@ static void dwl_ipc_output_release(struct wl_client *client, struct wl_resource 
 static void dwindle(Monitor *m);
 static void rows(Monitor *m); /* mine.h */
 static void movetile(const Arg *arg); /* mine.h */
+static void togglemirrorscanout(const Arg *arg); /* mirror.h */
 static void focusclient(Client *c, int lift);
 static void focusmon(const Arg *arg);
 static void focusstack(const Arg *arg);

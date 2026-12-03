@@ -203,6 +203,7 @@ static const Key keys[] = {
 	{ MODKEY,                    XKB_KEY_v,           togglefloating,   {0} },
 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_m,           setlayout,        {.v = &layouts[2]} }, /* max: the closest to dwm's maximize */
 	{ MODKEY,                    XKB_KEY_F5,          togglefullscreenadaptivesync, {0} },
+	{ MODKEY,                    XKB_KEY_F6,          togglemirrorscanout, {0} }, /* HDMI mirror: direct scanout lock off/on (test) */
 	/* Scratchpads */
 	{ MODKEY,                    XKB_KEY_s,           togglescratchpad, {0} },
 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_s,           addscratchpad,    {0} },
