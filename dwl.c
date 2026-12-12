@@ -2489,6 +2489,7 @@ mapnotify(struct wl_listener *listener, void *data)
 		setmon(c, p->mon, p->tags);
 	} else {
 		applyrules(c);
+		queuerefullscreen(c); /* mine.h */
 	}
 	printstatus();
 
@@ -3749,6 +3750,8 @@ unmapnotify(struct wl_listener *listener, void *data)
 	}
 	if (c == focused_client)
 		focused_client = NULL;
+	if (c == refullscreenc) /* mine.h */
+		refullscreenc = NULL;
 
 	if (client_is_unmanaged(c)) {
 		if (c == exclusive_focus) {

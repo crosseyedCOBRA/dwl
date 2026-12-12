@@ -171,3 +171,36 @@ reloadcolors(int signo, void *data)
 	}
 	return 0;
 }
+
+/* Games (X11 through Wine) made fullscreen by a rule ignored the mouse:
+ * the rule fullscreens the window as it maps, before Wine has settled
+ * where it is, and clicks then missed. Toggling fullscreen off and on
+ * later (Super+F twice) fixed it, so dwl does that once by itself, a
+ * second after such a window maps. */
+static Client *refullscreenc;
+static struct wl_event_source *refullscreentimer;
+
+static int
+refullscreen(void *data)
+{
+	Client *c = refullscreenc;
+
+	refullscreenc = NULL;
+	if (!c || !c->isfullscreen || !client_surface(c)->mapped)
+		return 0;
+	setfullscreen(c, 0);
+	setfullscreen(c, 1);
+	return 0;
+}
+
+/* Called from mapnotify(); unmapnotify() forgets the client. */
+static void
+queuerefullscreen(Client *c)
+{
+	if (!client_is_x11(c) || !c->isfullscreen)
+		return;
+	if (!refullscreentimer)
+		refullscreentimer = wl_event_loop_add_timer(event_loop, refullscreen, NULL);
+	refullscreenc = c;
+	wl_event_source_timer_update(refullscreentimer, 1000);
+}
