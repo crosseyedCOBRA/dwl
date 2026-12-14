@@ -204,3 +204,34 @@ queuerefullscreen(Client *c)
 	refullscreenc = c;
 	wl_event_source_timer_update(refullscreentimer, 1000);
 }
+
+/* Center new floating windows. dwl places them where the client says, but
+ * Wayland clients can't say (they're all at 0,0 of the whole layout), and
+ * with DP-1 starting 439 px down that put them up and to the left, partly
+ * off screen. Dialogs center over their parent window instead. An X11
+ * window keeps a position it asked for if it fits on its monitor. */
+static void
+centerfloating(Client *c, Client *p)
+{
+	struct wlr_box *area, b;
+
+	if (!c->mon || !c->isfloating || c->isfullscreen)
+		return;
+	area = &c->mon->w;
+	b = c->geom;
+	if (client_is_x11(c) && b.x >= area->x && b.y >= area->y
+			&& b.x + b.width <= area->x + area->width
+			&& b.y + b.height <= area->y + area->height)
+		return;
+	if (p && p->mon == c->mon) {
+		b.x = p->geom.x + (p->geom.width - b.width) / 2;
+		b.y = p->geom.y + (p->geom.height - b.height) / 2;
+	} else {
+		b.x = area->x + (area->width - b.width) / 2;
+		b.y = area->y + (area->height - b.height) / 2;
+	}
+	/* keep it on the monitor (its top-left corner, if it's bigger) */
+	b.x = MAX(area->x, MIN(b.x, area->x + area->width - b.width));
+	b.y = MAX(area->y, MIN(b.y, area->y + area->height - b.height));
+	resize(c, b, 0);
+}

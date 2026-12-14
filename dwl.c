@@ -2491,6 +2491,7 @@ mapnotify(struct wl_listener *listener, void *data)
 		applyrules(c);
 		queuerefullscreen(c); /* mine.h */
 	}
+	centerfloating(c, p); /* mine.h */
 	printstatus();
 
 unset_fullscreen:
