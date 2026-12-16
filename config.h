@@ -15,8 +15,8 @@ static const int monoclegaps               = 0;  /* 1 means outer gaps in monocl
 static const unsigned int borderpx         = 2;  /* border pixel of windows */
 static const unsigned int gappih           = 8;  /* horiz inner gap between windows */
 static const unsigned int gappiv           = 8;  /* vert inner gap between windows */
-static const unsigned int gappoh           = 8;  /* horiz outer gap between windows and screen edge */
-static const unsigned int gappov           = 8;  /* vert outer gap between windows and screen edge */
+static const unsigned int gappoh           = 4;  /* horiz outer gap between windows and screen edge */
+static const unsigned int gappov           = 4;  /* vert outer gap between windows and screen edge */
 static const char *cursor_theme            = "Bibata-Modern-Ice";
 static const char cursor_size[]            = "24"; /* Make sure it's a valid integer, otherwise things will break */
 static const unsigned int snap             = 32; /* snap pixel */
@@ -28,6 +28,11 @@ static float focuscolor[]                  = COLOR(0xbfc2ffff);
 static float urgentcolor[]                 = COLOR(0xffb4abff);
 /* This conforms to the xdg-protocol. Set the alpha to zero to restore the old behavior */
 static const float fullscreen_bg[]         = {0.0f, 0.0f, 0.0f, 1.0f}; /* You can also use glsl colors */
+/* rounded corners (scenefx), 8 px like my picom setup; shadows off */
+static const int corner_radius             = 8;  /* radius of the corners of window contents, 0 disables them */
+static const int corner_radius_only_floating = 0; /* 1 means only floating windows have rounded corners */
+static const int shadow_sigma              = 0;  /* blur sigma and size of window shadows, 0 disables them (off, my pick) */
+static const float shadow_color[]          = COLOR(0x00000080);
 
 #define SCRATCHPAD_COUNT 3
 /* tagging - TAGCOUNT must be no greater than 31 */

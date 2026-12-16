@@ -164,7 +164,7 @@ reloadcolors(int signo, void *data)
 
 	loadcolors();
 	wl_list_for_each(c, &clients, link) {
-		if (!c->border[0]) /* not mapped yet, or unmanaged: no border */
+		if (!c->border) /* not mapped yet, or unmanaged: no border */
 			continue;
 		client_set_border_color(c, c->isurgent ? urgentcolor
 				: c == sel ? focuscolor : bordercolor);
