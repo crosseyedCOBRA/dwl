@@ -290,6 +290,12 @@ typedef struct {
 	struct wl_listener destroy;
 } SessionLock;
 
+/* the renderer and allocator a GPU reset replaced, destroyed when idle */
+struct OldRenderer {
+	struct wlr_renderer *drw;
+	struct wlr_allocator *alloc;
+};
+
 /* function declarations */
 static void addscratchpad(const Arg *arg);
 static void applybounds(Client *c, struct wlr_box *bbox);
@@ -360,6 +366,7 @@ static void focusdir(const Arg *arg);
 static Client *focustop(Monitor *m);
 static void fullscreennotify(struct wl_listener *listener, void *data);
 static void gpureset(struct wl_listener *listener, void *data);
+static void destroyoldrenderer(void *data);
 static void handlesig(int signo);
 static void incnmaster(const Arg *arg);
 static void incgaps(const Arg *arg);
@@ -2121,6 +2128,7 @@ gpureset(struct wl_listener *listener, void *data)
 {
 	struct wlr_renderer *old_drw = drw;
 	struct wlr_allocator *old_alloc = alloc;
+	struct OldRenderer *old;
 	struct Monitor *m;
 	if (!(drw = fx_renderer_create(backend)))
 		die("couldn't recreate renderer");
@@ -2137,8 +2145,26 @@ gpureset(struct wl_listener *listener, void *data)
 		wlr_output_init_render(m->wlr_output, alloc, drw);
 	}
 
-	wlr_allocator_destroy(old_alloc);
-	wlr_renderer_destroy(old_drw);
+	/* This runs while the old renderer is still emitting its lost signal,
+	 * from inside a render pass (scenefx's fx_begin_buffer_pass). Destroying
+	 * it here trips wlroots' assertion that nothing listens to lost any more
+	 * (wl_signal_emit_mutable keeps its own markers in the list) and frees it
+	 * under the pass, so dwl aborted on every GPU reset. Destroy the old
+	 * renderer and allocator once the event loop is idle instead. */
+	if (!(old = calloc(1, sizeof(*old))))
+		die("calloc:");
+	old->drw = old_drw;
+	old->alloc = old_alloc;
+	wl_event_loop_add_idle(event_loop, destroyoldrenderer, old);
+}
+
+void
+destroyoldrenderer(void *data)
+{
+	struct OldRenderer *old = data;
+	wlr_allocator_destroy(old->alloc);
+	wlr_renderer_destroy(old->drw);
+	free(old);
 }
 
 void
