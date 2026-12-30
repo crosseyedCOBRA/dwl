@@ -209,7 +209,8 @@ queuerefullscreen(Client *c)
  * Wayland clients can't say (they're all at 0,0 of the whole layout), and
  * with DP-1 starting 439 px down that put them up and to the left, partly
  * off screen. Dialogs center over their parent window instead. An X11
- * window keeps a position it asked for if it fits on its monitor. */
+ * window keeps a position it asked for if it fits on its monitor, except
+ * launchers (below), which like to ask for the top left corner. */
 static void
 centerfloating(Client *c, Client *p)
 {
@@ -219,7 +220,7 @@ centerfloating(Client *c, Client *p)
 		return;
 	area = &c->mon->w;
 	b = c->geom;
-	if (client_is_x11(c) && b.x >= area->x && b.y >= area->y
+	if (client_is_x11(c) && !c->islauncher && b.x >= area->x && b.y >= area->y
 			&& b.x + b.width <= area->x + area->width
 			&& b.y + b.height <= area->y + area->height)
 		return;
@@ -235,3 +236,73 @@ centerfloating(Client *c, Client *p)
 	b.y = MAX(area->y, MIN(b.y, area->y + area->height - b.height));
 	resize(c, b, 0);
 }
+
+/* Launchers. A game's launcher or splash screen has the same app_id as the
+ * game (steam_app_*), so the rule that makes games fullscreen stretched it
+ * too. What tells them apart is the size: a launcher opens clearly smaller
+ * than the monitor. Those float at their own size in the middle instead.
+ * If one turns out to be the game after all (it asks for fullscreen, or
+ * grows to the monitor's size), it goes fullscreen then. */
+static int
+coversmonitor(int width, int height, Monitor *m)
+{
+	return width >= m->m.width * 9 / 10 && height >= m->m.height * 9 / 10;
+}
+
+/* Called from applyrules(), before the window is given a size. */
+static int
+islauncherwindow(Client *c, const char *appid, Monitor *m)
+{
+	size_t i;
+
+	if (!m || !client_is_x11(c) || c->isfullscreen || client_wants_fullscreen(c)
+			|| coversmonitor(c->geom.width, c->geom.height, m))
+		return 0;
+	for (i = 0; i < LENGTH(mirrorgames); i++) {
+		if (!fnmatch(mirrorgames[i], appid, 0)) {
+			clock_gettime(CLOCK_MONOTONIC, &c->mapped);
+			return 1;
+		}
+	}
+	return 0;
+}
+
+#ifdef XWAYLAND
+/* Called from configurex11(): a launcher asks for a new size or position.
+ * Returns 1 if that was handled here. */
+static int
+configurelauncher(Client *c, struct wlr_xwayland_surface_configure_event *event)
+{
+	struct wlr_box b = c->geom;
+	struct timespec now;
+
+	if (!c->islauncher || !c->mon || c == grabc)
+		return 0;
+	if (c->isfullscreen) {
+		resize(c, c->mon->m, 0);
+		return 1;
+	}
+	if (coversmonitor(event->width, event->height, c->mon)) {
+		c->islauncher = 0;
+		setfloating(c, 0);
+		setfullscreen(c, 1);
+		queuerefullscreen(c);
+		return 1;
+	}
+	/* A new size: stay centered where it is. Otherwise it's moving itself,
+	 * which is fine (dragged by its own title bar), but not while it's
+	 * opening: Wine likes to repeat the position it wanted at first. */
+	b.width = event->width + 2 * (int)c->bw;
+	b.height = event->height + 2 * (int)c->bw;
+	b.x += (c->geom.width - b.width) / 2;
+	b.y += (c->geom.height - b.height) / 2;
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	if (b.width == c->geom.width && b.height == c->geom.height
+			&& now.tv_sec - c->mapped.tv_sec > 2) {
+		b.x = event->x - (int)c->bw;
+		b.y = event->y - (int)c->bw;
+	}
+	resize(c, b, 0);
+	return 1;
+}
+#endif

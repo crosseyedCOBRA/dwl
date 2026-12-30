@@ -166,6 +166,8 @@ typedef struct {
 	unsigned int bw;
 	uint32_t tags;
 	int isfloating, isurgent, isfullscreen;
+	int islauncher; /* mine.h: a game's launcher, floats at its own size */
+	struct timespec mapped;
 	struct wl_list link_temp;
 } Client;
 
@@ -648,6 +650,10 @@ applyrules(Client *c)
 	}
 
 	c->isfloating |= client_is_float_type(c);
+	if ((c->islauncher = islauncherwindow(c, appid, mon))) { /* mine.h */
+		c->isfloating = 1;
+		fullscreen = 0;
+	}
 	if (fullscreen)
 		c->isfullscreen = 1; /* setmon() applies it */
 	setmon(c, mon, newtags);
@@ -4179,6 +4185,8 @@ configurex11(struct wl_listener *listener, void *data)
 				event->x, event->y, event->width, event->height);
 		return;
 	}
+	if (configurelauncher(c, event)) /* mine.h */
+		return;
 	if ((c->isfloating && c != grabc) || !c->mon->lt[c->mon->sellt]->arrange) {
 		resize(c, (struct wlr_box){.x = event->x - c->bw,
 				.y = event->y - c->bw, .width = event->width + c->bw * 2,
