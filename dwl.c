@@ -2727,8 +2727,7 @@ motionnotify(uint32_t time, struct wlr_input_device *device, double dx, double d
 	 * default. This is what makes the cursor image appear when you move it
 	 * off of a client or over its border. */
 	if (!surface && !seat->drag) {
-		wlr_cursor_set_xcursor(cursor, cursor_mgr, "default");
-		setcursorhidden(0);
+		setcursorname("default", 0);
 	}
 
 	pointerfocus(c, l, surface, sx, sy, time);
@@ -2760,12 +2759,11 @@ moveresize(const Arg *arg)
 
 	/* Float the window and tell motionnotify to grab it */
 	setfloating(grabc, 1);
-	setcursorhidden(0);
 	switch (cursor_mode = arg->ui) {
 	case CurMove:
 		grabcx = (int)round(cursor->x) - grabc->geom.x;
 		grabcy = (int)round(cursor->y) - grabc->geom.y;
-		wlr_cursor_set_xcursor(cursor, cursor_mgr, "all-scroll");
+		setcursorname("all-scroll", 0);
 		break;
 	case CurResize:
 		/* Doesn't work for X11 output - the next absolute motion event
@@ -2773,7 +2771,7 @@ moveresize(const Arg *arg)
 		wlr_cursor_warp_closest(cursor, NULL,
 				grabc->geom.x + grabc->geom.width,
 				grabc->geom.y + grabc->geom.height);
-		wlr_cursor_set_xcursor(cursor, cursor_mgr, "se-resize");
+		setcursorname("se-resize", 0);
 		break;
 	}
 }
@@ -3173,9 +3171,7 @@ setcursor(struct wl_listener *listener, void *data)
 	 * hardware cursor on the output that it's currently on and continue to
 	 * do so as the cursor moves between outputs. */
 	if (event->seat_client == seat->pointer_state.focused_client) {
-		wlr_cursor_set_surface(cursor, event->surface,
-				event->hotspot_x, event->hotspot_y);
-		setcursorhidden(!event->surface);
+		setcursorsurface(event->surface, event->hotspot_x, event->hotspot_y);
 	}
 }
 
@@ -3189,9 +3185,7 @@ setcursorshape(struct wl_listener *listener, void *data)
 	 * actually has pointer focus first. If so, we can tell the cursor to
 	 * use the provided cursor shape. */
 	if (event->seat_client == seat->pointer_state.focused_client) {
-		wlr_cursor_set_xcursor(cursor, cursor_mgr,
-				wlr_cursor_shape_v1_name(event->shape));
-		setcursorhidden(0);
+		setcursorname(wlr_cursor_shape_v1_name(event->shape), 1);
 	}
 }
 

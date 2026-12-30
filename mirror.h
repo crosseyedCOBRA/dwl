@@ -6,8 +6,10 @@
  * The mirror is deliberately not a monitor. It isn't in the output layout,
  * so clients never see it as a wl_output, bars don't put a panel on it,
  * windows can't be tiled onto it, and the cursor can't wander into it. It
- * gets its own hardware cursor instead, moved along with the real one while
- * the pointer is over the source.
+ * gets its own cursor instead, with the same image as the real one, moved
+ * along with it while the pointer is over the source. wlr_cursor needs an
+ * output layout, so each mirror has a private one, made for a wl_display no
+ * client connects to: a layout announces its outputs on its display.
  *
  * wlroots gives each surface a "primary output" (for frame callbacks,
  * presentation feedback and direct scanout): the output it overlaps most,
@@ -20,9 +22,9 @@ typedef struct {
 	struct wl_list link;
 	struct wlr_output *output;
 	struct wlr_scene_output *scene_output;
-	struct wlr_output_cursor *cursor;
+	struct wlr_output_layout *layout; /* just this output, for the cursor */
+	struct wlr_cursor *cursor;
 	const char *source; /* name of the output it mirrors */
-	int cursor_shown;
 	struct wl_listener frame;
 	struct wl_listener destroy;
 	struct wl_listener request_state;
@@ -30,6 +32,9 @@ typedef struct {
 } Mirror;
 
 static struct wl_list mirrors; /* Mirror.link */
+static struct wl_display *mirrordpy; /* never has clients, see above */
+
+#define MIRROROFF -10000 /* where a hidden mirror cursor is parked */
 
 /* While an output is mirrored, its direct scanout is locked off (wlroots'
  * wlr_output_lock_attach_render, documented for screen capture). With
@@ -99,14 +104,15 @@ mirrorlockscanout(Mirror *mi, struct wlr_output *out)
 static void
 mirrordestroy(struct wl_listener *listener, void *data)
 {
-	/* wlroots destroys the scene output and the output cursor with the
-	 * output itself. */
+	/* wlroots destroys the scene output with the output itself. */
 	Mirror *mi = wl_container_of(listener, mi, destroy);
 	mirrorlockscanout(mi, NULL);
 	wl_list_remove(&mi->frame.link);
 	wl_list_remove(&mi->destroy.link);
 	wl_list_remove(&mi->request_state.link);
 	wl_list_remove(&mi->link);
+	wlr_cursor_destroy(mi->cursor);
+	wlr_output_layout_destroy(mi->layout);
 	free(mi);
 }
 
@@ -161,10 +167,11 @@ togglemirrorscanout(const Arg *arg)
 	placemirrors();
 }
 
-/* The app under the pointer hid the cursor (a video player, a game). */
-static int cursorhidden;
+/* Did an app choose the real cursor's image (or hide it), or is it dwl's
+ * own default arrow? */
+static int cursorfromapp;
 
-/* Is a game (mirrornocursor[] in config.h) on screen on this monitor? */
+/* Is a game (mirrorgames[] in config.h) on screen on this monitor? */
 static int
 mirrorhasgame(Monitor *m)
 {
@@ -175,56 +182,60 @@ mirrorhasgame(Monitor *m)
 	wl_list_for_each(c, &clients, link) {
 		if (!VISIBLEON(c, m) || !(appid = client_get_appid(c)))
 			continue;
-		for (i = 0; i < LENGTH(mirrornocursor); i++)
-			if (!fnmatch(mirrornocursor[i], appid, 0))
+		for (i = 0; i < LENGTH(mirrorgames); i++)
+			if (!fnmatch(mirrorgames[i], appid, 0))
 				return 1;
 	}
 	return 0;
 }
 
 /* Called from motionnotify(), also when windows or tags change: the
- * mirror's cursor follows the real one while it's over the source. It hides
- * when it isn't, when the app hid the real one, and while a game is on
- * screen. Always the default arrow, whatever shape the client asked for. */
+ * mirror's cursor follows the real one while it's over the source, and is
+ * parked off screen when it isn't. While a game is on screen, only a cursor
+ * set by an app (the game's own) shows, never dwl's arrow. */
 static void
 movemirrorcursors(void)
 {
 	Mirror *mi;
 	Monitor *src;
-	struct wlr_xcursor *xc;
-	struct wlr_xcursor_image *img;
 
 	wl_list_for_each(mi, &mirrors, link) {
 		src = mirrorsource(mi);
-		if (!src || cursorhidden || !wlr_box_contains_point(&src->m, cursor->x, cursor->y)
-				|| mirrorhasgame(src)) {
-			if (mi->cursor_shown) {
-				wlr_output_cursor_set_buffer(mi->cursor, NULL, 0, 0);
-				mi->cursor_shown = 0;
-			}
-			continue;
-		}
-		if (!mi->cursor_shown) {
-			wlr_xcursor_manager_load(cursor_mgr, 1);
-			if (!(xc = wlr_xcursor_manager_get_xcursor(cursor_mgr, "default", 1)))
-				continue;
-			img = xc->images[0];
-			wlr_output_cursor_set_buffer(mi->cursor, wlr_xcursor_image_get_buffer(img),
-					img->hotspot_x, img->hotspot_y);
-			mi->cursor_shown = 1;
-		}
-		wlr_output_cursor_move(mi->cursor, cursor->x - src->m.x, cursor->y - src->m.y);
+		if (!src || !wlr_box_contains_point(&src->m, cursor->x, cursor->y)
+				|| (!cursorfromapp && mirrorhasgame(src)))
+			wlr_cursor_warp_closest(mi->cursor, NULL, MIRROROFF, MIRROROFF);
+		else
+			wlr_cursor_warp_closest(mi->cursor, NULL,
+					cursor->x - src->m.x, cursor->y - src->m.y);
 	}
 }
 
-/* Called where the real cursor's image changes. */
+/* These set the image of the real cursor and of the mirrors' together. A
+ * NULL surface is an app hiding the cursor. */
 static void
-setcursorhidden(int hidden)
+setcursorsurface(struct wlr_surface *surface, int32_t hx, int32_t hy)
 {
-	if (cursorhidden == hidden)
-		return;
-	cursorhidden = hidden;
+	Mirror *mi;
+
+	wlr_cursor_set_surface(cursor, surface, hx, hy);
+	wl_list_for_each(mi, &mirrors, link)
+		wlr_cursor_set_surface(mi->cursor, surface, hx, hy);
+	cursorfromapp = 1;
 	movemirrorcursors();
+}
+
+static void
+setcursorname(const char *name, int fromapp)
+{
+	Mirror *mi;
+
+	wlr_cursor_set_xcursor(cursor, cursor_mgr, name);
+	wl_list_for_each(mi, &mirrors, link)
+		wlr_cursor_set_xcursor(mi->cursor, cursor_mgr, name);
+	if (cursorfromapp != fromapp) {
+		cursorfromapp = fromapp;
+		movemirrorcursors();
+	}
 }
 
 /* Called from createmon() right after the output's renderer is set up.
@@ -270,12 +281,22 @@ createmirror(struct wlr_output *wlr_output)
 	mi->output = wlr_output;
 	mi->source = mr->source;
 	mi->scene_output = wlr_scene_output_create(scene, wlr_output);
-	mi->cursor = wlr_output_cursor_create(wlr_output);
+	if (!mirrordpy && !(mirrordpy = wl_display_create()))
+		die("couldn't create the mirrors' wl_display");
+	mi->layout = wlr_output_layout_create(mirrordpy);
+	mi->cursor = wlr_cursor_create();
+	wlr_cursor_attach_output_layout(mi->cursor, mi->layout);
+	/* Lets it be moved off the output, to hide it */
+	wlr_cursor_map_to_region(mi->cursor, &(struct wlr_box){
+			MIRROROFF, MIRROROFF, -2 * MIRROROFF, -2 * MIRROROFF});
+	wlr_output_layout_add(mi->layout, wlr_output, 0, 0);
+	wlr_cursor_set_xcursor(mi->cursor, cursor_mgr, "default");
 	LISTEN(&wlr_output->events.frame, &mi->frame, mirrorframe);
 	LISTEN(&wlr_output->events.destroy, &mi->destroy, mirrordestroy);
 	LISTEN(&wlr_output->events.request_state, &mi->request_state, mirrorrequeststate);
 	wl_list_insert(&mirrors, &mi->link);
 
 	placemirrors();
+	movemirrorcursors();
 	return 1;
 }
