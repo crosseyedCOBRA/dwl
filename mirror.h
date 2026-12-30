@@ -161,9 +161,31 @@ togglemirrorscanout(const Arg *arg)
 	placemirrors();
 }
 
-/* Called from motionnotify(): the mirror's cursor follows the real one
- * while it's over the source, and hides otherwise. Always the default
- * arrow for now, whatever shape the client asked for. */
+/* The app under the pointer hid the cursor (a video player, a game). */
+static int cursorhidden;
+
+/* Is a game (mirrornocursor[] in config.h) on screen on this monitor? */
+static int
+mirrorhasgame(Monitor *m)
+{
+	Client *c;
+	const char *appid;
+	size_t i;
+
+	wl_list_for_each(c, &clients, link) {
+		if (!VISIBLEON(c, m) || !(appid = client_get_appid(c)))
+			continue;
+		for (i = 0; i < LENGTH(mirrornocursor); i++)
+			if (!fnmatch(mirrornocursor[i], appid, 0))
+				return 1;
+	}
+	return 0;
+}
+
+/* Called from motionnotify(), also when windows or tags change: the
+ * mirror's cursor follows the real one while it's over the source. It hides
+ * when it isn't, when the app hid the real one, and while a game is on
+ * screen. Always the default arrow, whatever shape the client asked for. */
 static void
 movemirrorcursors(void)
 {
@@ -174,7 +196,8 @@ movemirrorcursors(void)
 
 	wl_list_for_each(mi, &mirrors, link) {
 		src = mirrorsource(mi);
-		if (!src || !wlr_box_contains_point(&src->m, cursor->x, cursor->y)) {
+		if (!src || cursorhidden || !wlr_box_contains_point(&src->m, cursor->x, cursor->y)
+				|| mirrorhasgame(src)) {
 			if (mi->cursor_shown) {
 				wlr_output_cursor_set_buffer(mi->cursor, NULL, 0, 0);
 				mi->cursor_shown = 0;
@@ -192,6 +215,16 @@ movemirrorcursors(void)
 		}
 		wlr_output_cursor_move(mi->cursor, cursor->x - src->m.x, cursor->y - src->m.y);
 	}
+}
+
+/* Called where the real cursor's image changes. */
+static void
+setcursorhidden(int hidden)
+{
+	if (cursorhidden == hidden)
+		return;
+	cursorhidden = hidden;
+	movemirrorcursors();
 }
 
 /* Called from createmon() right after the output's renderer is set up.

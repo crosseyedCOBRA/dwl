@@ -98,6 +98,10 @@ static const MirrorRule mirrorrules[] = {
 	/* output      source */
 	{ "HDMI-A-1",  "DP-1" },
 };
+/* games, by app_id (globs, like in rules): while one is on screen on a
+ * mirrored monitor, the mirror shows no cursor. Steam, Heroic and Lutris
+ * games through Proton are all steam_app_*. */
+static const char *const mirrornocursor[] = { "steam_app_*", "*.exe", "gamescope" };
 
 /* keyboard */
 static const struct xkb_rule_names xkb_rules = {
